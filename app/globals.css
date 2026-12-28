@@ -10,3 +10,10 @@ dd { margin: 0 0 .75rem; }
 button { min-height: 3rem; width: 100%; border: 0; border-radius: .75rem; background: #d4af37; color: #1d1405; font-size: 1rem; font-weight: 700; }
 button:disabled { opacity: .5; }
 footer { text-align: center; padding: 1rem; font-size: .8rem; opacity: .7; }
+input, textarea { width: 100%; margin: .4rem 0; padding: .7rem; font-size: 1rem; border-radius: .5rem; border: 1px solid #d4af37; }
+input[type="checkbox"] { width: auto; }
+button { margin: .25rem 0; }
+label { display: block; text-align: start; padding: .35rem 0; }
+.card { border: 1px solid #d4af3766; border-radius: .75rem; padding: .75rem; margin: .6rem 0; text-align: start; }
+.card a { color: #e8c766; }
+.small { font-size: .8rem; opacity: .8; text-align: start; }

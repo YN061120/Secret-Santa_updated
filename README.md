@@ -15,3 +15,15 @@ Next.js + Supabase + Vercel (functions in Frankfurt, `fra1`).
 
 ## Test
 The page should show "Database connected", region `fra1`, five query times and a page load time.
+
+## Stage 2
+1. Run `supabase/02_app.sql`.
+2. Add `MODERATOR_CODE` (20+ characters) and `APP_SECRET` (32+) in Vercel. Changing `APP_SECRET` breaks all participant codes.
+3. Upload the files to GitHub, then open `/moderator`.
+
+Logs: Supabase > Table Editor > `history` (actions) and `access_log` (IP and lookup link).
+
+## Decided for Stage 4
+Gift photos are stored as `Sender-Receiver.ext` using the two people's names (spaces become `_`).
+Supabase Storage does not accept Arabic letters in file names, so Arabic names need an English spelling for the file.
+Shared photo links use a random token, not the file name.
