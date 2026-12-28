@@ -1,7 +1,10 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 
+import Gifts, { type GiftRow } from "./Gifts";
+
 type Data = {
+  gifts: GiftRow[];
   people: { id: string; name: string; stage: string }[];
   blocks: { a: string; b: string }[];
   settings: { draws_open: boolean; party_at: string | null };
@@ -92,6 +95,8 @@ export default function Moderator() {
           ))}
         </details>
       ))}
+
+      <Gifts gifts={data.gifts} total={data.people.length} act={act} />
 
       <h2>History</h2>
       {data.history.map((h) => <p key={h.id} className="small">{cairo(h.at)} · {h.action}</p>)}

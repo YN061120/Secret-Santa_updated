@@ -39,7 +39,9 @@ export async function GET(req: Request) {
     await db(`participants?id=eq.${me.id}`, "PATCH", { last_seen_at: new Date().toISOString() });
     const [state, byId] = await Promise.all([db<State>("rpc/draw_state", "POST", {}), names()]);
     const mine = state.done.find(([g]) => g === me.id);
+    const [g] = mine ? await db<any[]>(`assignments?select=photo_token,submitted_at,drawn_at&giver_id=eq.${me.id}`) : [];
     return reply({
+      gift: g ? { token: g.photo_token, submittedAt: g.submitted_at, drawnAt: g.drawn_at } : null,
       signedIn: true, partyAt: set.party_at, name: me.name, open: set.draws_open,
       recipient: mine ? byId.get(mine[1]) : null,
       wheel: !mine && set.draws_open ? valid(me.id, state).map((id) => byId.get(id)).sort() : [],

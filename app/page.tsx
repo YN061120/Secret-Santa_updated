@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import Gift, { type GiftState } from "./Gift";
 import Wheel from "./Wheel";
 import * as sound from "../lib/sound";
 
@@ -11,7 +12,7 @@ const T = {
     closed: "السحب لم يبدأ بعد.", again: "تحقق مرة أخرى", yours: "ستقدم هديتك إلى", budget: "الميزانية: حتى ١٠٠ جنيه", soon: "تسليم الهدية سيتاح قريباً.",
     out: "خروج", party: "باقي على الحفلة", wrong: "الكود غير صحيح.", wait: "محاولات كثيرة. انتظر ١٥ دقيقة.", stuck: "لا يوجد اسم متاح. من فضلك أبلغ المشرف.", server: "حدث خطأ. حاول مرة أخرى." },
 };
-type Me = { signedIn: boolean; partyAt: string | null; name?: string; open?: boolean; recipient?: string | null; wheel?: string[] };
+type Me = { signedIn: boolean; partyAt: string | null; name?: string; open?: boolean; recipient?: string | null; wheel?: string[]; gift?: GiftState | null };
 
 export default function Page() {
   const [lang, setLang] = useState<"en" | "ar">("en");
@@ -62,11 +63,11 @@ export default function Page() {
         <>
           <h2>{t.hello}, {me.name}</h2>
           {me.recipient ? (
-            <div className="card rise"><p>{t.yours}</p><p className="pointed">{me.recipient}</p><p>{t.budget}</p><p className="small">{t.soon}</p></div>
+            <div className="card rise"><p>{t.yours}</p><p className="pointed">{me.recipient}</p><p>{t.budget}</p>{me.gift && <Gift lang={lang} giver={me.name!} recipient={me.recipient} gift={me.gift} reload={load} />}</div>
           ) : !me.open ? <><p>{t.closed}</p><button onClick={load}>{t.again}</button></>
             : me.wheel?.length ? <Wheel names={me.wheel} spin={t.spin} stop={t.stop}
                 draw={async () => (await post({ action: "draw" }))?.recipient ?? null}
-                done={(recipient) => { sound.bells(); setMe({ ...me, recipient }); }} />
+                done={(recipient) => { sound.bells(); setMe({ ...me, recipient }); void load(); }} />
               : <p>{t.stuck}</p>}
           <button onClick={async () => { await post({ action: "logout" }); setStarted(false); await load(); }}>{t.out}</button>
         </>

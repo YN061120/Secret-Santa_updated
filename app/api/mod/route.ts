@@ -1,5 +1,7 @@
 import { supabaseFetch } from "../../../lib/supabase";
 import * as s from "../../../lib/security";
+import { rows, removePhoto } from "../../../lib/gift";
+import { randomBytes } from "node:crypto";
 import { unmatched } from "../../../lib/matching";
 
 export const dynamic = "force-dynamic";
@@ -33,7 +35,9 @@ export async function GET(req: Request) {
       db("history?select=id,at,action&order=id.desc&limit=50"),
     ]);
     const stuck = unmatched(people.map((p) => p.id), blocks.map((b) => [b.a, b.b]), done.map((d) => [d.giver_id, d.recipient_id]));
+    const gifts = await rows("gift_report?select=giver_id,sender,recipient,submitted_at,photo_token&order=sender");
     return reply({
+      gifts,
       people: people.map((p) => {
         const a = done.find((d) => d.giver_id === p.id);
         return { id: p.id, name: p.name, stage: a?.submitted_at ? "Submitted" : a ? "Drew, not submitted" : p.first_login_at ? "Logged in" : "Never logged in" };
@@ -65,7 +69,12 @@ export async function POST(req: Request) {
     const label = id ? (await who())?.name : name;
     let message: string | undefined;
 
-    if (b.action === "add") await db("participants", "POST", { name, ...codeFields() });
+    const photos = id && ["reset", "remove", "resetphoto"].includes(b.action)
+      ? await rows(`assignments?select=photo_path&or=(giver_id.eq.${id}${b.action === "remove" ? `,recipient_id.eq.${id}` : ""})`) : [];
+
+    if (b.action === "resetphoto") await rows(`assignments?giver_id=eq.${id}`, "PATCH", { photo_path: null, photo_token: null, submitted_at: null });
+    else if (b.action === "newlink") await rows(`assignments?giver_id=eq.${id}&photo_path=not.is.null`, "PATCH", { photo_token: randomBytes(32).toString("base64url") });
+    else if (b.action === "add") await db("participants", "POST", { name, ...codeFields() });
     else if (b.action === "rename") await db(`participants?id=eq.${id}`, "PATCH", { name });
     else if (b.action === "remove") await db(`participants?id=eq.${id}`, "DELETE");
     else if (b.action === "newcode") await db(`participants?id=eq.${id}`, "PATCH", codeFields());
@@ -78,6 +87,7 @@ export async function POST(req: Request) {
       message = `Hi ${p.name}! Your Secret Santa code is ${s.decrypt(p.code_enc)}\n${new URL(req.url).origin}\nKeep it private. Budget: up to 100 EGP.`;
     } else throw new Error("Unknown action");
 
+    for (const p of photos) await removePhoto(p.photo_path);
     await db("history", "POST", { actor: "moderator", action: `${b.action}${label ? ": " + label : ""}` });
     return reply({ ok: true, message });
   } catch (e) { return fail(e); }
