@@ -33,6 +33,7 @@ export default function Page() {
     } catch { setError("server"); }
   }, []);
   useEffect(() => { void load(); setNow(Date.now()); const i = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(i); }, [load]);
+  useEffect(() => { const i = setInterval(() => void fetch("/api/me", { cache: "no-store" }).catch(() => {}), 60000); return () => clearInterval(i); }, []);
   useEffect(() => { document.documentElement.lang = lang; document.documentElement.dir = lang === "ar" ? "rtl" : "ltr"; }, [lang]);
 
   async function post(body: object) {

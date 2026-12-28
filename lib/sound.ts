@@ -14,3 +14,4 @@ function tone(freq: number, at: number, length: number, volume: number) {
 }
 export const tick = () => tone(900, 0, 0.04, 0.12);
 export const bells = () => { for (let i = 0; i < 10; i++) { tone(2100, i * 0.12, 0.2, 0.06); tone(2800, i * 0.12, 0.15, 0.04); } };
+export const chime = () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.13, 0.5, 0.1));

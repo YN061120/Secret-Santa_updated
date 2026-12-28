@@ -58,7 +58,7 @@ export default function Gift({ lang, giver, recipient, gift, reload }: { lang: "
       {photo}
       {busy && <p>{t.busy}</p>}
       {error && <p className="bad">{t.fail}</p>}
-      <button disabled={!bought || !gift.token || busy} onClick={async () => { sound.unlock(); if (await send(JSON.stringify({ bought: true }), "application/json")) sound.bells(); }}>{t.submit}</button>
+      <button disabled={!bought || !gift.token || busy} onClick={async () => { sound.unlock(); if (await send(JSON.stringify({ bought: true }), "application/json")) sound.chime(); }}>{t.submit}</button>
     </div>
   );
 }

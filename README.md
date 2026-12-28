@@ -32,3 +32,7 @@ Shared photo links use a random token, not the file name.
 Run `supabase/03_draw.sql`, then upload the files. Participants use `/`; the speed test moved to `/test`.
 
 If you add someone after draws have started and the dashboard says they cannot be matched, reset one person's draw.
+
+## Stage 4
+Run `supabase/04_gift.sql` then `supabase/05_assign.sql`. Photos are stored under random ASCII paths; a photo opened from its link is named Sender-Recipient.
+Test: draw, upload, submit, export, cancel a link, assign by hand.

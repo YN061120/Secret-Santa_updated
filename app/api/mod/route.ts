@@ -5,7 +5,7 @@ import { randomBytes } from "node:crypto";
 import { unmatched } from "../../../lib/matching";
 
 export const dynamic = "force-dynamic";
-type P = { id: string; name: string; first_login_at: string | null; code_enc: string };
+type P = { id: string; name: string; first_login_at: string | null; last_seen_at: string | null; code_enc: string };
 type A = { giver_id: string; recipient_id: string; submitted_at: string | null };
 
 async function db<T = unknown>(path: string, method = "GET", body?: unknown): Promise<T> {
@@ -28,7 +28,7 @@ export async function GET(req: Request) {
   try {
     if (!signedIn(req)) return reply({ error: "signin" }, 401);
     const [people, blocks, done, settings, history] = await Promise.all([
-      db<P[]>("participants?select=id,name,first_login_at&order=name"),
+      db<P[]>("participants?select=id,name,first_login_at,last_seen_at&order=name"),
       db<{ a: string; b: string }[]>("blocks?select=a,b"),
       db<A[]>("assignments?select=giver_id,recipient_id,submitted_at"),
       db<{ draws_open: boolean; party_at: string | null }[]>("settings?select=draws_open,party_at"),
@@ -40,7 +40,7 @@ export async function GET(req: Request) {
       gifts,
       people: people.map((p) => {
         const a = done.find((d) => d.giver_id === p.id);
-        return { id: p.id, name: p.name, stage: a?.submitted_at ? "Submitted" : a ? "Drew, not submitted" : p.first_login_at ? "Logged in" : "Never logged in" };
+        return { id: p.id, name: p.name, active: Date.now() - Date.parse(p.last_seen_at ?? "") < 180_000, stage: a?.submitted_at ? "Submitted" : a ? "Drew, not submitted" : p.first_login_at ? "Logged in" : "Never logged in" };
       }),
       blocks, settings: settings[0], history,
       stuck: people.filter((p) => stuck.includes(p.id)).map((p) => p.name),
@@ -73,6 +73,18 @@ export async function POST(req: Request) {
       ? await rows(`assignments?select=photo_path&or=(giver_id.eq.${id}${b.action === "remove" ? `,recipient_id.eq.${id}` : ""})`) : [];
 
     if (b.action === "resetphoto") await rows(`assignments?giver_id=eq.${id}`, "PATCH", { photo_path: null, photo_token: null, submitted_at: null });
+    else if (b.action === "assign") {
+      const to = String(b.to ?? "");
+      if (!/^[0-9a-f-]{36}$/.test(to)) throw new Error("Bad id");
+      const [all, bl, done] = await Promise.all([rows("participants?select=id"), rows("blocks?select=a,b"), rows("assignments?select=giver_id,recipient_id,photo_path")]);
+      const next = [...done.filter((d) => d.giver_id !== id).map((d) => [d.giver_id, d.recipient_id] as [string, string]), [id, to] as [string, string]];
+      const taken = done.some((d) => d.recipient_id === to && d.giver_id !== id);
+      if (!taken && unmatched(all.map((p) => p.id), bl.map((x) => [x.a, x.b]), next).length) throw new Error("That choice would leave someone without a match.");
+      const result = await db<string>("rpc/set_assignment", "POST", { p_giver: id, p_recipient: to });
+      if (result === "TAKEN") throw new Error("Someone already gives to that person. Reset their draw first.");
+      if (result === "BLOCKED" || result === "SELF") throw new Error("That pair is not allowed.");
+      if (result === "OK") await removePhoto(done.find((d) => d.giver_id === id)?.photo_path);
+    }
     else if (b.action === "newlink") await rows(`assignments?giver_id=eq.${id}&photo_path=not.is.null`, "PATCH", { photo_token: randomBytes(32).toString("base64url") });
     else if (b.action === "add") await db("participants", "POST", { name, ...codeFields() });
     else if (b.action === "rename") await db(`participants?id=eq.${id}`, "PATCH", { name });
