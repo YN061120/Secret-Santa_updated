@@ -5,7 +5,7 @@ import * as sound from "../lib/sound";
 export type GiftState = { token: string | null; submittedAt: string | null; drawnAt: string };
 const T = {
   en: { submit: "Submit gift", bought: "I have bought the gift", pick: "Add a photo of the gift", busy: "Uploading…", done: "Gift submitted", from: "From", to: "To", date: "Date", fail: "Upload failed. Try another photo." },
-  ar: { submit: "تسليم الهدية", bought: "اشتريت الهدية", pick: "أضف صورة الهدية", busy: "جارٍ الرفع…", done: "تم تسليم الهدية", from: "من", to: "إلى", date: "التاريخ", fail: "فشل الرفع. جرّب صورة أخرى." },
+  ar: { submit: "سلّم الهدية", bought: "جبت الهدية خلاص", pick: "حط صورة الهدية", busy: "بنرفع الصورة…", done: "الهدية اتسلمت 🎉", from: "من", to: "إلى", date: "التاريخ", fail: "الصورة مترفعتش. جرّب واحدة تانية." },
 };
 
 async function compress(file: File) {
@@ -58,7 +58,7 @@ export default function Gift({ lang, giver, recipient, gift, reload }: { lang: "
       {photo}
       {busy && <p>{t.busy}</p>}
       {error && <p className="bad">{t.fail}</p>}
-      <button disabled={!bought || !gift.token || busy} onClick={async () => { sound.unlock(); if (await send(JSON.stringify({ bought: true }), "application/json")) sound.chime(); }}>{t.submit}</button>
+      <button disabled={!bought || !gift.token || busy} onClick={async () => { sound.unlock(); if (await send(JSON.stringify({ bought: true }), "application/json")) sound.kaching(); }}>{t.submit}</button>
     </div>
   );
 }

@@ -2,6 +2,8 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { tr } from "../../lib/ar";
+import { useLang } from "../../lib/lang";
+import Countdown from "../Countdown";
 import Gifts, { type GiftRow } from "./Gifts";
 
 type Data = {
@@ -20,10 +22,8 @@ export default function Moderator() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [when, setWhen] = useState("");
-  const [lang, setLang] = useState("en");
-  const [now, setNow] = useState(0);
+  const [lang, setLang] = useLang();
   const t = tr(lang);
-  useEffect(() => { document.documentElement.lang = lang; document.documentElement.dir = lang === "ar" ? "rtl" : "ltr"; }, [lang]);
   const switcher = <button onClick={() => setLang(lang === "en" ? "ar" : "en")}>{lang === "en" ? "العربية" : "English"}</button>;
 
   const load = useCallback(async () => {
@@ -31,7 +31,7 @@ export default function Moderator() {
     const json = await res.json();
     if (res.ok) setData(json); else { setData(null); if (json.error !== "signin") setError(json.error); }
   }, []);
-  useEffect(() => { void load(); setNow(Date.now()); const i = setInterval(() => { setNow(Date.now()); void load(); }, 30000); return () => clearInterval(i); }, [load]);
+  useEffect(() => { void load(); const i = setInterval(() => void load(), 30000); return () => clearInterval(i); }, [load]);
 
   async function act(body: object) {
     setError("");
@@ -50,7 +50,7 @@ export default function Moderator() {
         <h1>{t("Moderator")}</h1>
         <input type="password" placeholder={t("Moderator code")} value={text} onChange={(e) => setText(e.target.value)} />
         <button onClick={async () => { if (await act({ action: "login", code: text })) setText(""); }}>{t("Sign in")}</button>
-        <p className="bad">{error}</p>
+        <p className="bad">{t(error)}</p>
       </section>
     );
 
@@ -60,11 +60,8 @@ export default function Moderator() {
     <section>
       {switcher}
       <h1>{t("Dashboard")}</h1>
-      {data.settings.party_at && now > 0 && Date.parse(data.settings.party_at) > now && (() => {
-        const n = Math.floor((Date.parse(data.settings.party_at!) - now) / 60000);
-        return <p className="count">{t("Party in")} {Math.floor(n / 1440)}{lang === "ar" ? " يوم " : "d "}{Math.floor(n / 60) % 24}{lang === "ar" ? " ساعة " : "h "}{n % 60}{lang === "ar" ? " دقيقة" : "m"}</p>;
-      })()}
-      <p className="bad">{error}</p>
+      <Countdown at={data.settings.party_at} lang={lang} label={t("Party in")} />
+      <p className="bad">{t(error)}</p>
       <p className={data.stuck.length ? "bad" : "good"}>
         {data.people.length < 4 ? t("Add at least 4 people.") : data.stuck.length ? `${t("Not everyone can be matched. Check blocks for:")} ${data.stuck.join(", ")}` : t("✓ Everyone can be matched")}
       </p>
