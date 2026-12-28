@@ -1,4 +1,5 @@
 const AR: Record<string, string> = {
+  "Sign out": "اخرج", "Could not save": "معرفناش نحفظ",
   "Overview": "الملخص",
   "Matching and blocks": "التوزيع والحظر",
   "Gifts and export": "الهدايا والإكسل",

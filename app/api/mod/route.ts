@@ -60,6 +60,7 @@ export async function POST(req: Request) {
       if (ok) await db(`rate_hits?key=eq.${rateKey}`, "DELETE"); // only failed tries should count
       return ok ? reply({ ok }, 200, s.newSession()) : reply({ error: "Wrong code" }, 401);
     }
+    if (b.action === "logout") return new Response("{}", { headers: { "Content-Type": "application/json", "Set-Cookie": "mod=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0" } });
     if (!signedIn(req)) return reply({ error: "signin" }, 401);
     const id = String(b.id ?? "");
     if (b.id && !/^[0-9a-f-]{36}$/.test(id)) throw new Error("Bad id");
@@ -96,7 +97,7 @@ export async function POST(req: Request) {
     else if (b.action === "party") await db("rpc/set_party", "POST", { p_local: String(b.when ?? "") });
     else if (b.action === "message") {
       const p = await who();
-      message = `Hi ${p.name}! Your Secret Santa code is ${s.decrypt(p.code_enc)}\n${new URL(req.url).origin}\nKeep it private. Budget: up to 100 EGP.`;
+      message = `ماري كريسماس يا ${p.name} 🎄\nالكود بتاعك: ${s.decrypt(p.code_enc)}\nادخل من هنا: ${new URL(req.url).origin}\nخلي الكود سر بينك وبين نفسك.\nالميزانيه لحد 100 جنيه`;
     } else throw new Error("Unknown action");
 
     for (const p of photos) await removePhoto(p.photo_path);

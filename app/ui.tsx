@@ -45,6 +45,16 @@ export function Copy({ code, name }: { code: string; name: string }) {
   );
 }
 
+export function Pick({ label, options, onPick }: { label: string; options: { id: string; name: string }[]; onPick: (id: string) => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="pick" onKeyDown={(e) => e.key === "Escape" && setOpen(false)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
+      <button type="button" className="pickbtn" aria-expanded={open} onClick={() => setOpen(!open)}>{label}<Icon d={open ? "M6 15l6-6 6 6" : "M6 9l6 6 6-6"} /></button>
+      {open && <div className="menu">{options.map((o) => <button type="button" key={o.id} onClick={() => { setOpen(false); onPick(o.id); }}>{o.name}</button>)}</div>}
+    </div>
+  );
+}
+
 export const Church = () => (
   <><span className="logo" /><h1 className="church" dir="rtl" lang="ar">كنيسة الراعي الصالح بالسويس<br /><span>اجتماع الشباب (الصخرة)</span></h1></>
 );

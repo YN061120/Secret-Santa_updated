@@ -1,10 +1,10 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { tr } from "../../lib/ar";
 import { useLang } from "../../lib/lang";
 import Countdown from "../Countdown";
-import { Tools, Copy, Church, Icon } from "../ui";
+import { Tools, Copy, Church, Icon, Pick } from "../ui";
 
 const PAGES = ["Overview", "Participants", "Matching and blocks", "Gifts and export", "Sender Details", "History"];
 import Gifts, { type GiftRow } from "./Gifts";
@@ -33,7 +33,9 @@ export default function Moderator() {
   useEffect(() => { const k = (e: KeyboardEvent) => e.key === "Escape" && setMenu(false); addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, []);
   const t = tr(lang);
 
+  const queue = useRef(Promise.resolve()), pending = useRef(0);
   const load = useCallback(async () => {
+    if (pending.current) return;
     const res = await fetch("/api/mod", { cache: "no-store" });
     const json = await res.json();
     if (res.ok) setData(json); else { setData(null); if (json.error !== "signin") setError(json.error); }
@@ -48,6 +50,19 @@ export default function Moderator() {
     if (json.message) setMessage(json.message);
     await load();
     return res.ok;
+  }
+
+  // Shows the block at once, then saves in click order.
+  function block(id: string, other: string, on: boolean) {
+    if (!data) return;
+    const blocks = data.blocks.filter((k) => !((k.a === id && k.b === other) || (k.a === other && k.b === id)));
+    if (on) blocks.push({ a: id, b: other });
+    const others = blocks.filter((k) => k.a === id || k.b === id).map((k) => (k.a === id ? k.b : k.a));
+    setData({ ...data, blocks }); setError(""); pending.current++;
+    queue.current = queue.current.then(async () => {
+      const res = await fetch("/api/mod", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "blocks", id, others }) });
+      if (!res.ok) setError((await res.json()).error);
+    }).catch(() => setError("Could not save")).finally(() => { if (!--pending.current) void load(); });
   }
 
   if (!data)
@@ -74,6 +89,7 @@ export default function Moderator() {
       <nav className={menu ? "side open" : "side"} id="side">
         <span className="logo" />
         {PAGES.map((x) => <button key={x} aria-current={page === x ? "page" : undefined} onClick={() => { setPage(x); setMenu(false); }}>{t(x)}</button>)}
+        <button className="signout" onClick={async () => { await act({ action: "logout" }); setPage("Overview"); setMenu(false); setMessage(""); }}>{t("Sign out")}</button>
       </nav>
       <div className="content">
         <div className="row"><button className="ib burger" aria-label={t("Menu")} aria-expanded={menu} aria-controls="side" onClick={() => setMenu(!menu)}><Icon d="M4 6h16M4 12h16M4 18h16" /></button><h1>{t(page)}</h1><Tools /></div>
@@ -82,7 +98,7 @@ export default function Moderator() {
         {page === "Overview" && <div className="card">
           <Countdown at={data.settings.party_at} lang={lang} label={t("Party in")} />
           <p>{t("Participants")}: {data.people.length}</p>
-          <p className={data.stuck.length ? "bad" : "good"}>{data.people.length < 4 ? t("Add at least 4 people.") : data.stuck.length ? `${t("Not everyone can be matched. Check blocks for:")} ${data.stuck.join(", ")}` : t("✓ Everyone can be matched")}</p>
+          {data.people.length < 4 ? <p className="bad">{t("Add at least 4 people.")}</p> : data.stuck.length ? <p className="bad">{t("Not everyone can be matched. Check blocks for:")} {data.stuck.join(", ")}</p> : data.people.every((x) => x.stage === "Submitted") ? <p className="good">{t("✓ Everyone can be matched")}</p> : null}
           <button onClick={() => act({ action: "open", open: !data.settings.draws_open })}>{t(data.settings.draws_open ? "Draws are OPEN (tap to close)" : "Draws are CLOSED (tap to open)")}</button>
           <p>{t("Party")}: {data.settings.party_at ? cairo(data.settings.party_at) : t("not set")} ({t("Cairo")})</p>
           <input type="datetime-local" aria-label={t("Party")} value={when} onChange={(e) => setWhen(e.target.value)} />
@@ -93,9 +109,13 @@ export default function Moderator() {
           <button onClick={() => { location.href = "/api/export?type=codes"; }}>{t("Download codes")}</button>
           <div className="card"><h2>{t("Add a participant")}</h2><div className="row">
             <input aria-label={t("New name")} placeholder={t("New name")} maxLength={40} value={text} onChange={(e) => setText(e.target.value)} />
-            <input aria-label={t("Code")} placeholder={t("Code is created for you")} readOnly />
             <button onClick={async () => { if (await act({ action: "add", name: text })) setText(""); }}>{t("Add")}</button></div></div>
-          {message && <div className="card"><textarea readOnly rows={5} value={message} /><a href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer">{t("Send on WhatsApp")}</a><button className="ghost" onClick={() => setMessage("")}>{t("Close")}</button></div>}
+          {message && <div className="scrim modal" onKeyDown={(e) => e.key === "Escape" && setMessage("")}><div className="card dialog" role="dialog" aria-modal="true" aria-label={t("Code message")}>
+            <h2>{t("Code message")}</h2>
+            <textarea readOnly autoFocus dir="rtl" rows={6} value={message} />
+            <div className="row"><Copy code={message} name={t("Code message")} /><a className="link" href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer">{t("Send on WhatsApp")}</a></div>
+            <button onClick={() => setMessage("")}>{t("Close")}</button>
+          </div></div>}
           {data.people.map((p) => <div key={p.id} className="card">
             <div className="row"><b>{p.name}</b><span className="code" dir="ltr">{p.code}</span><Copy code={p.code} name={p.name} /></div>
             <p className="small">{t(p.stage)}{p.active && ` ● ${t("Active now")}`}</p>
@@ -110,13 +130,9 @@ export default function Moderator() {
         {page === "Matching and blocks" && data.people.map((p) => <details key={p.id} className="card">
           <summary><b>{p.name}</b></summary>
           <button className="ghost" onClick={() => confirm(t("Erase this person's draw and gift record?")) && act({ action: "reset", id: p.id })}>{t("Reset draw")}</button>
-          <label>{t("Gives to (set by hand)")}
-            <select value="" onChange={(e) => e.target.value && confirm(t("Set this recipient? Any gift photo of this person is erased.")) && act({ action: "assign", id: p.id, to: e.target.value })}>
-              <option value="">{t("Choose a name")}</option>
-              {data.people.filter((o) => o.id !== p.id && !linked(p.id, o.id)).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-            </select></label>
+          <Pick label={t("Gives to (set by hand)")} options={data.people.filter((o) => o.id !== p.id && !linked(p.id, o.id))} onPick={(to) => confirm(t("Set this recipient? Any gift photo of this person is erased.")) && act({ action: "assign", id: p.id, to })} />
           <p>{t("Blocked (both ways):")}</p>
-          {data.people.filter((o) => o.id !== p.id).map((o) => <label key={o.id}><input type="checkbox" checked={linked(p.id, o.id)} onChange={(e) => void act({ action: "blocks", id: p.id, others: data.people.filter((x) => x.id !== p.id && (x.id === o.id ? e.target.checked : linked(p.id, x.id))).map((x) => x.id) })} /> {o.name}</label>)}
+          <div className="chips">{data.people.filter((o) => o.id !== p.id).map((o) => <button type="button" key={o.id} className="toggle" aria-pressed={linked(p.id, o.id)} onClick={() => block(p.id, o.id, !linked(p.id, o.id))}>{linked(p.id, o.id) ? "✓ " : ""}{o.name}</button>)}</div>
         </details>)}
 
         {page === "Gifts and export" && <Gifts gifts={data.gifts} total={data.people.length} act={act} t={t} />}
@@ -129,10 +145,7 @@ export default function Moderator() {
           {found === "none" && <p className="bad" role="alert">{t("No one has this code.")}</p>}
           {receiver && <div className="card"><p>{t("Recipient")}: <b>{receiver.name}</b></p><p>{t("Sender")}: <b>{sender ? sender.sender : t("not set")}</b></p>
             {sender ? <button className="ghost" onClick={() => confirm(t("Erase this person's draw and gift record?")) && act({ action: "reset", id: sender.giver_id })}>{t("Remove this sender")}</button>
-              : <label>{t("Assign a sender")}<select value="" onChange={(e) => e.target.value && confirm(t("Set this sender? Their earlier draw and gift photo are replaced.")) && act({ action: "assign", id: e.target.value, to: receiver.id })}>
-                <option value="">{t("Choose a name")}</option>
-                {data.people.filter((o) => o.id !== receiver.id && !linked(receiver.id, o.id)).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-              </select></label>}
+              : <Pick label={t("Assign a sender")} options={data.people.filter((o) => o.id !== receiver.id && !linked(receiver.id, o.id))} onPick={(from) => confirm(t("Set this sender? Their earlier draw and gift photo are replaced.")) && act({ action: "assign", id: from, to: receiver.id })} />}
           </div>}
         </>}
 

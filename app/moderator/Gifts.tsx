@@ -12,11 +12,9 @@ export default function Gifts({ gifts, total, act, t }: { gifts: GiftRow[]; tota
       <p>{t("Drawn")} {gifts.length}/{total}. {t("Submitted")} {gifts.filter((g) => g.submitted_at).length}/{total}.</p>
       <div className="card">
         <h2>{t("Export to Excel")}</h2>
-        {COLS.map(([k, label]) => (
-          <label key={k} className="chip">
-            <input type="checkbox" checked={cols.includes(k)} onChange={() => setCols(cols.includes(k) ? cols.filter((c) => c !== k) : [...cols, k])} /> {t(label)}
-          </label>
-        ))}
+        <div className="chips">{COLS.map(([k, label]) => (
+          <button type="button" key={k} className="toggle" aria-pressed={cols.includes(k)} onClick={() => setCols(cols.includes(k) ? cols.filter((c) => c !== k) : [...cols, k])}>{cols.includes(k) ? "✓ " : ""}{t(label)}</button>
+        ))}</div>
         <button disabled={!cols.length} onClick={() => { location.href = `/api/export?cols=${COLS.map((c) => c[0]).filter((k) => cols.includes(k))}`; }}>{t("Download Excel")}</button>
       </div>
       <h2>{t("Who gives to whom")}</h2>
