@@ -28,7 +28,7 @@ export async function GET(req: Request) {
   try {
     if (!signedIn(req)) return reply({ error: "signin" }, 401);
     const [people, blocks, done, settings, history] = await Promise.all([
-      db<P[]>("participants?select=id,name,first_login_at,last_seen_at&order=name"),
+      db<P[]>("participants?select=id,name,first_login_at,last_seen_at,code_enc&order=name"),
       db<{ a: string; b: string }[]>("blocks?select=a,b"),
       db<A[]>("assignments?select=giver_id,recipient_id,submitted_at"),
       db<{ draws_open: boolean; party_at: string | null }[]>("settings?select=draws_open,party_at"),
@@ -40,7 +40,7 @@ export async function GET(req: Request) {
       gifts,
       people: people.map((p) => {
         const a = done.find((d) => d.giver_id === p.id);
-        return { id: p.id, name: p.name, active: Date.now() - Date.parse(p.last_seen_at ?? "") < 180_000, stage: a?.submitted_at ? "Submitted" : a ? "Drew, not submitted" : p.first_login_at ? "Logged in" : "Never logged in" };
+        return { id: p.id, name: p.name, code: s.decrypt(p.code_enc), active: Date.now() - Date.parse(p.last_seen_at ?? "") < 180_000, stage: a?.submitted_at ? "Submitted" : a ? "Drew, not submitted" : p.first_login_at ? "Logged in" : "Never logged in" };
       }),
       blocks, settings: settings[0], history,
       stuck: people.filter((p) => stuck.includes(p.id)).map((p) => p.name),

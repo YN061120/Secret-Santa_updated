@@ -24,7 +24,7 @@ export function startMusic() {
   try {
     unlock(); stopMusic();
     let i = 0;
-    timer = setInterval(() => { const f = TUNE[i++ % TUNE.length]; if (f) tone(f, 0, 0.9, 0.035); }, 420);
+    timer = setInterval(() => { const f = TUNE[i++ % TUNE.length]; if (f) tone(f, 0, 0.9, 0.09); }, 420);
     return true;
   } catch { return false; }
 }

@@ -4,7 +4,7 @@ import * as s from "../../../lib/security";
 import { unmatched } from "../../../lib/matching";
 
 export const dynamic = "force-dynamic";
-type P = { id: string; name: string; code_hash: string; first_login_at: string | null };
+type P = { code_enc: string; id: string; name: string; code_hash: string; first_login_at: string | null };
 type State = { ids: string[]; blocks: [string, string][]; done: [string, string][]; fp: string };
 
 async function db<T = unknown>(path: string, method = "GET", body?: unknown): Promise<T> {
@@ -16,7 +16,7 @@ async function db<T = unknown>(path: string, method = "GET", body?: unknown): Pr
 const reply = (data: unknown, status = 200, cookie?: string) =>
   Response.json(data, { status, headers: { "Cache-Control": "no-store", ...(cookie !== undefined ? { "Set-Cookie": `p=${cookie}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${cookie ? 2592000 : 0}` } : {}) } });
 const ipOf = (req: Request) => req.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "unknown";
-const select = "participants?select=id,name,code_hash,first_login_at";
+const select = "participants?select=id,name,code_hash,code_enc,first_login_at";
 
 async function current(req: Request) {
   const token = /(?:^|; )p=([^;]+)/.exec(req.headers.get("cookie") ?? "")?.[1] ?? "";
@@ -42,7 +42,7 @@ export async function GET(req: Request) {
     const [g] = mine ? await db<any[]>(`assignments?select=photo_token,submitted_at,drawn_at&giver_id=eq.${me.id}`) : [];
     return reply({
       gift: g ? { token: g.photo_token, submittedAt: g.submitted_at, drawnAt: g.drawn_at } : null,
-      signedIn: true, partyAt: set.party_at, name: me.name, open: set.draws_open,
+      signedIn: true, partyAt: set.party_at, name: me.name, code: s.decrypt(me.code_enc), open: set.draws_open,
       recipient: mine ? byId.get(mine[1]) : null,
       wheel: !mine && set.draws_open ? valid(me.id, state).map((id) => byId.get(id)).sort() : [],
     });

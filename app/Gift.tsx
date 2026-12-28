@@ -17,7 +17,7 @@ async function compress(file: File) {
   return new Promise<Blob>((ok, bad) => c.toBlob((b) => (b ? ok(b) : bad()), "image/jpeg", 0.8));
 }
 
-export default function Gift({ lang, giver, recipient, gift, reload }: { lang: "en" | "ar"; giver: string; recipient: string; gift: GiftState; reload: () => Promise<void> }) {
+export default function Gift({ lang, recipient, gift, reload }: { lang: "en" | "ar"; recipient: string; gift: GiftState; reload: () => Promise<void> }) {
   const t = T[lang];
   const [open, setOpen] = useState(false);
   const [bought, setBought] = useState(false);
@@ -38,7 +38,6 @@ export default function Gift({ lang, giver, recipient, gift, reload }: { lang: "
       <div className="tick">✓</div>
       <h3>{t.done}</h3>
       <dl>
-        <dt>{t.from}</dt><dd>{giver}</dd>
         <dt>{t.to}</dt><dd>{recipient}</dd>
         <dt>{t.date}</dt><dd>{new Date(gift.submittedAt).toLocaleString(lang === "ar" ? "ar-EG" : "en-GB", { timeZone: "Africa/Cairo" })}</dd>
       </dl>

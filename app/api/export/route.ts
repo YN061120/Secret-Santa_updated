@@ -1,4 +1,5 @@
 import ExcelJS from "exceljs";
+import { decrypt } from "../../../lib/security";
 import { rows, isMod } from "../../../lib/gift";
 
 const COLS: Record<string, string> = { stage: "Stage", sender: "Sender", recipient: "Recipient", photo: "Photo link", drawn: "Draw date (Cairo)", submitted: "Submit date (Cairo)" };
@@ -7,6 +8,14 @@ const cairo = (d?: string) => (d ? new Date(d).toLocaleString("en-GB", { timeZon
 export async function GET(req: Request) {
   if (!isMod(req)) return new Response("Sign in first", { status: 401 });
   const url = new URL(req.url);
+  if (url.searchParams.get("type") === "codes") {
+    const list = await rows("participants?select=name,code_enc&order=name");
+    const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet("Codes");
+    ws.columns = [{ header: "Name", key: "name", width: 28 }, { header: "Code", key: "code", width: 22 }];
+    for (const p of list) ws.addRow({ name: p.name, code: decrypt(p.code_enc) });
+    ws.getRow(1).font = { bold: true };
+    return new Response(new Uint8Array(await wb.xlsx.writeBuffer()), { headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": 'attachment; filename="codes.xlsx"', "Cache-Control": "no-store" } });
+  }
   const keys = (url.searchParams.get("cols") ?? "").split(",").filter((k) => Object.hasOwn(COLS, k));
   if (!keys.length) return new Response("Choose a column", { status: 400 });
   const [people, gifts] = await Promise.all([rows("participants?select=id,name,first_login_at&order=name"), rows("gift_report")]);
