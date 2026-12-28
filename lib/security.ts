@@ -34,3 +34,14 @@ export function validSession(token: string) {
   const [exp, mac] = token.split(".");
   return Number(exp) > Date.now() && !!mac && same(mac, sign(Number(exp)));
 }
+
+// Participant sign-in. Including code_hash means a new code signs the old session out.
+const userMac = (id: string, exp: number, hash: string) => hmac(`user:${id}:${exp}:${hash}`);
+export function userSession(id: string, hash: string) {
+  const exp = Date.now() + 30 * 86400_000;
+  return `${id}.${exp}.${userMac(id, exp, hash)}`;
+}
+export function validUser(token: string, hash: string) {
+  const [id, exp, mac] = token.split(".");
+  return Number(exp) > Date.now() && !!mac && same(mac, userMac(id, Number(exp), hash));
+}

@@ -17,3 +17,20 @@ label { display: block; text-align: start; padding: .35rem 0; }
 .card { border: 1px solid #d4af3766; border-radius: .75rem; padding: .75rem; margin: .6rem 0; text-align: start; }
 .card a { color: #e8c766; }
 .small { font-size: .8rem; opacity: .8; text-align: start; }
+
+/* Winter night */
+body { background: radial-gradient(circle at top, #14533a, #0b2419 45%, #2a0b10); color: #f7f1e1; min-height: 100vh; }
+body::after { content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .5;
+  background-image: radial-gradient(2px 2px at 30px 40px, #fff, transparent), radial-gradient(1.5px 1.5px at 130px 110px, #fff, transparent), radial-gradient(2px 2px at 80px 170px, #fff, transparent);
+  background-size: 180px 200px; animation: snow 9s linear infinite; }
+@keyframes snow { to { background-position: 0 200px; } }
+h1, h2, .count, .pointed { color: #d9b45b; }
+.center { text-align: center; }
+.center header { display: flex; justify-content: space-between; }
+.rise { animation: rise 1.2s ease both; }
+@keyframes rise { from { opacity: 0; transform: translateY(24px); } }
+.wheel svg { width: 100%; max-width: 420px; }
+.arrow { color: #d9b45b; font-size: 2rem; line-height: 1; }
+.pointed { font-size: 1.8rem; font-weight: 700; min-height: 2.4rem; }
+.center .card { background: #00000055; border: 1px solid #d9b45b; padding: 1rem; border-radius: 12px; }
+@media (prefers-reduced-motion: reduce) { body::after, .rise { animation: none; } }

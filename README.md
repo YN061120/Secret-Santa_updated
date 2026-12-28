@@ -27,3 +27,8 @@ Logs: Supabase > Table Editor > `history` (actions) and `access_log` (IP and loo
 Gift photos are stored as `Sender-Receiver.ext` using the two people's names (spaces become `_`).
 Supabase Storage does not accept Arabic letters in file names, so Arabic names need an English spelling for the file.
 Shared photo links use a random token, not the file name.
+
+## Stage 3
+Run `supabase/03_draw.sql`, then upload the files. Participants use `/`; the speed test moved to `/test`.
+
+If you add someone after draws have started and the dashboard says they cannot be matched, reset one person's draw.
