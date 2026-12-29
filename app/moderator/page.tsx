@@ -3,20 +3,21 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { tr } from "../../lib/ar";
 import { useLang } from "../../lib/lang";
-import Countdown from "../Countdown";
 import { Tools, Copy, Church, Icon, Pick } from "../ui";
 
-const PAGES = ["Overview", "Participants", "Matching and blocks", "Gifts and export", "Sender Details", "History"];
+const PAGES = ["Main", "Participants", "Matching and blocks", "Gifts and export", "Sender Details", "History"];
+import Main from "./Main";
 import Gifts, { type GiftRow } from "./Gifts";
 
 type Data = {
   gifts: GiftRow[];
   people: { code: string; id: string; name: string; stage: string; active: boolean }[];
   blocks: { a: string; b: string }[];
-  settings: { draws_open: boolean; party_at: string | null };
+  settings: { budget: number; draws_open: boolean; party_at: string | null };
   history: { id: number; at: string; action: string }[];
   stuck: string[];
 };
+// Arabic is the default.
 const cairo = (d: string) => new Date(d).toLocaleString("en-GB", { timeZone: "Africa/Cairo" });
 
 export default function Moderator() {
@@ -26,7 +27,7 @@ export default function Moderator() {
   const [message, setMessage] = useState("");
   const [when, setWhen] = useState("");
   const [lang] = useLang();
-  const [page, setPage] = useState("Overview");
+  const [page, setPage] = useState("Main");
   const [menu, setMenu] = useState(false);
   const [query, setQuery] = useState("");
   const [found, setFound] = useState("");
@@ -89,21 +90,13 @@ export default function Moderator() {
       <nav className={menu ? "side open" : "side"} id="side">
         <span className="logo" />
         {PAGES.map((x) => <button key={x} aria-current={page === x ? "page" : undefined} onClick={() => { setPage(x); setMenu(false); }}>{t(x)}</button>)}
-        <button className="signout" onClick={async () => { await act({ action: "logout" }); setPage("Overview"); setMenu(false); setMessage(""); }}>{t("Sign out")}</button>
+        <button className="signout" onClick={async () => { await act({ action: "logout" }); setPage("Main"); setMenu(false); setMessage(""); }}>{t("Sign out")}</button>
       </nav>
       <div className="content">
         <div className="row"><button className="ib burger" aria-label={t("Menu")} aria-expanded={menu} aria-controls="side" onClick={() => setMenu(!menu)}><Icon d="M4 6h16M4 12h16M4 18h16" /></button><h1>{t(page)}</h1><Tools /></div>
         {error && <p className="bad" role="alert">{t(error)}</p>}
 
-        {page === "Overview" && <div className="card">
-          <Countdown at={data.settings.party_at} lang={lang} label={t("Party in")} />
-          <p>{t("Participants")}: {data.people.length}</p>
-          {data.people.length < 4 ? <p className="bad">{t("Add at least 4 people.")}</p> : data.stuck.length ? <p className="bad">{t("Not everyone can be matched. Check blocks for:")} {data.stuck.join(", ")}</p> : data.people.every((x) => x.stage === "Submitted") ? <p className="good">{t("✓ Everyone can be matched")}</p> : null}
-          <button onClick={() => act({ action: "open", open: !data.settings.draws_open })}>{t(data.settings.draws_open ? "Draws are OPEN (tap to close)" : "Draws are CLOSED (tap to open)")}</button>
-          <p>{t("Party")}: {data.settings.party_at ? cairo(data.settings.party_at) : t("not set")} ({t("Cairo")})</p>
-          <input type="datetime-local" aria-label={t("Party")} value={when} onChange={(e) => setWhen(e.target.value)} />
-          <button disabled={!when} onClick={async () => { if (await act({ action: "party", when })) setWhen(""); }}>{t("Save party time")}</button>
-        </div>}
+        {page === "Main" && <Main people={data.people} gifts={data.gifts} budget={data.settings.budget} act={act} />}
 
         {page === "Participants" && <>
           <button onClick={() => { location.href = "/api/export?type=codes"; }}>{t("Download codes")}</button>

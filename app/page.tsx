@@ -15,7 +15,7 @@ const T = {
     closed: "السحب لسه مفتحش.", again: "بص تاني كده", yours: "هديتك رايحة لـ", budget: "الميزانيه لحد 100 جنيه", soon: "تسليم الهدية هيفتح قريب.",
     out: "اخرج", yourCode: "الكود بتاعك", give: "انت هتدي هديتك ل", photo: "صور الهديه بالشكل الي انت هتسلمه بيه", party: "فاضل على الحفلة", wrong: "الكود ده مش مظبوط.", wait: "جرّبت كتير أوي. استنى ربع ساعة.", stuck: "مفيش اسم متاح دلوقتي. قول للمشرف.", server: "حصلت حاجة غلط. جرّب تاني." },
 };
-type Me = { signedIn: boolean; partyAt: string | null; name?: string; code?: string; open?: boolean; recipient?: string | null; wheel?: string[]; gift?: GiftState | null };
+type Me = { signedIn: boolean; partyAt: string | null; name?: string; code?: string; budget?: number; seen?: boolean; count?: number; recipient?: string | null; gift?: GiftState | null };
 
 export default function Page() {
   const [lang] = useLang();
@@ -50,6 +50,7 @@ export default function Page() {
   return (
     <div className={`page center ${signed ? "in" : "out"}`}>
       <header><Church /><Tools /></header>
+      <img className="santa" src="/santa.png" alt="سانتا" /><p className="welcome" dir="ltr">Welcome <b>2027</b></p>
       <div className="cols">
           <Countdown at={me?.partyAt} lang={lang} label={t.party} />
           
@@ -57,22 +58,18 @@ export default function Page() {
           {!me ? <p>…</p> : !signed ? (
             !started ? <><h2>{t.merry}</h2><p>{t.intro}</p><button onClick={() => { sound.unlock(); setStarted(true); }}>{t.next}</button><a className="modlink" href="/moderator">{t.mod}</a></> : <>
               <h2><label htmlFor="code">{t.code}</label></h2><p>{t.intro}</p>
-              <input id="code" dir="ltr" autoCapitalize="characters" autoComplete="off" placeholder="XXXX-XXXX-XXXX" value={code} onChange={(e) => setCode(e.target.value)} />
+              <input id="code" dir="ltr" autoCapitalize="characters" autoComplete="off" placeholder="XXXX-XXXX" maxLength={14} value={code} onChange={(e) => setCode(e.target.value)} />
               <button onClick={async () => { sound.unlock(); if (await post({ action: "login", code })) { setCode(""); await load(); } }}>{t.enter}</button>
             </>
-          ) : me.recipient ? (
-            <div className="rise"><h2 className="big">{t.yours}</h2><p className="pointed">{me.recipient}</p></div>
-          ) : !me.open ? <><p>{t.closed}</p><button onClick={load}>{t.again}</button></>
-            : me.wheel?.length ? <Wheel names={me.wheel} spin={t.spin} stop={t.stop}
-                draw={async () => (await post({ action: "draw" }))?.recipient ?? null}
-                done={(recipient) => { sound.bells(); setMe({ ...me, recipient }); void load(); }} />
-              : <p>{t.stuck}</p>}
+          ) : !me.recipient ? <><p>{t.closed}</p><button onClick={load}>{t.again}</button></>
+            : !me.seen ? <Wheel count={me.count!} done={() => { sound.bells(); setMe({ ...me, seen: true }); void post({ action: "seen" }); }} />
+            : <div className="rise"><h2 className="big">{t.yours}</h2><p className="pointed">{me.recipient}</p></div>}
           {error && <p className="bad" role="alert">{t[error as keyof typeof t]}</p>}
         </div>
-        {signed && me.recipient && <div className="card big rise">
+        {signed && me.recipient && me.seen && <div className="card big rise">
           <p><b>{t.hello}{lang === "ar" ? " " : ", "}{me.name}</b></p>
           <p>{t.give} <b>{me.recipient}</b></p>
-          <p>{t.budget}</p>
+          <p>{lang === "ar" ? `الميزانيه لحد ${me.budget} جنيه` : `Budget: up to ${me.budget} EGP`}</p>
           {me.gift && <Gift lang={lang} recipient={me.recipient} gift={me.gift} reload={load} />}
         </div>}
         {signed && <div className="card">

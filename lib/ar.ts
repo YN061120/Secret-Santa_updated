@@ -1,4 +1,5 @@
 const AR: Record<string, string> = {
+  "Main": "الرئيسية", "That name already exists.": "الاسم ده موجود.",
   "Sign out": "اخرج", "Could not save": "معرفناش نحفظ",
   "Overview": "الملخص",
   "Matching and blocks": "التوزيع والحظر",

@@ -2,7 +2,7 @@ import ExcelJS from "exceljs";
 import { decrypt } from "../../../lib/security";
 import { rows, isMod } from "../../../lib/gift";
 
-const COLS: Record<string, string> = { stage: "Stage", sender: "Sender", recipient: "Recipient", photo: "Photo link", drawn: "Draw date (Cairo)", submitted: "Submit date (Cairo)" };
+const COLS: Record<string, string> = { stage: "المرحلة", sender: "المرسل", recipient: "المستلم", photo: "رابط الصورة", drawn: "تاريخ السحب", submitted: "تاريخ التسليم" };
 const cairo = (d?: string) => (d ? new Date(d).toLocaleString("en-GB", { timeZone: "Africa/Cairo" }) : "");
 
 export async function GET(req: Request) {
@@ -11,7 +11,7 @@ export async function GET(req: Request) {
   if (url.searchParams.get("type") === "codes") {
     const list = await rows("participants?select=name,code_enc&order=name");
     const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet("Codes");
-    ws.columns = [{ header: "Name", key: "name", width: 28 }, { header: "Code", key: "code", width: 22 }];
+    ws.columns = [{ header: "الاسم", key: "name", width: 28 }, { header: "الكود", key: "code", width: 22 }];
     for (const p of list) ws.addRow({ name: p.name, code: decrypt(p.code_enc) });
     ws.getRow(1).font = { bold: true };
     return new Response(new Uint8Array(await wb.xlsx.writeBuffer()), { headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": 'attachment; filename="codes.xlsx"', "Cache-Control": "no-store" } });

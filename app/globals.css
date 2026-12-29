@@ -111,3 +111,14 @@ a, .modlink { display: inline-block; padding: .7rem; color: var(--pine); font-we
 .logo { width: 10rem; height: 11.65rem; }
 .side .logo { width: 7rem; height: 8.2rem; flex: none; }
 :root[data-theme="dark"] .logo { background-image: url(/church-logo-dark.png); }
+
+/* index.html look */
+:root { --bg:#f2f7fb; --pine:#14533a; }
+:root[data-theme="dark"] { --bg:#0a1824; --card:#132a3c; --pine:#8fe0b8; }
+body { font-family:"Playpen Sans Arabic",Cairo,Tahoma,sans-serif; }
+footer { font-family:Cairo,sans-serif; }
+.card { border-radius:1.25rem; box-shadow:0 8px 24px #14533a1f; }
+.page button:not(.ib,.ghost,.toggle), .content button:not(.ib,.ghost,.toggle,.side button) { background:#FFD15C; color:#14232B; border-radius:.9rem; }
+.santa { display:block; width:8rem; margin:0 auto; }
+.welcome { font-family:Pacifico,cursive; font-size:2rem; text-align:center; margin:0 0 1rem; color:var(--pine); }
+.welcome b { font-weight:400; color:#ff5a5f; }

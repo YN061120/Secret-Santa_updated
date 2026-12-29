@@ -1,7 +1,7 @@
 import { supabaseFetch } from "../../../lib/supabase";
 import * as s from "../../../lib/security";
 import { rows, removePhoto } from "../../../lib/gift";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
 import { unmatched } from "../../../lib/matching";
 
 export const dynamic = "force-dynamic";
@@ -31,7 +31,7 @@ export async function GET(req: Request) {
       db<P[]>("participants?select=id,name,first_login_at,last_seen_at,code_enc&order=name"),
       db<{ a: string; b: string }[]>("blocks?select=a,b"),
       db<A[]>("assignments?select=giver_id,recipient_id,submitted_at"),
-      db<{ draws_open: boolean; party_at: string | null }[]>("settings?select=draws_open,party_at"),
+      db<{ draws_open: boolean; party_at: string | null }[]>("settings?select=draws_open,party_at,budget"),
       db("history?select=id,at,action&order=id.desc&limit=50"),
     ]);
     const stuck = unmatched(people.map((p) => p.id), blocks.map((b) => [b.a, b.b]), done.map((d) => [d.giver_id, d.recipient_id]));
@@ -55,9 +55,10 @@ export async function POST(req: Request) {
       const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "unknown";
       const rateKey = s.hmac("mod:" + ip);
       if (!(await db<boolean>("rpc/check_rate", "POST", { p_key: rateKey }))) return reply({ error: "Too many attempts. Wait 15 minutes." }, 429);
+      if (!(await db<boolean>("rpc/check_all_rate", "POST", {}))) return reply({ error: "Too many attempts. Wait 15 minutes." }, 429);
       const ok = s.isModeratorCode(String(b.code ?? "").trim());
       await db("access_log", "POST", { actor: "moderator", action: ok ? "login" : "failed login", ip });
-      if (ok) await db(`rate_hits?key=eq.${rateKey}`, "DELETE"); // only failed tries should count
+      if (ok) await db(`rate_hits?key=in.(${rateKey},mod:all)`, "DELETE"); // only failed tries should count
       return ok ? reply({ ok }, 200, s.newSession()) : reply({ error: "Wrong code" }, 401);
     }
     if (b.action === "logout") return new Response("{}", { headers: { "Content-Type": "application/json", "Set-Cookie": "mod=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0" } });
@@ -86,6 +87,34 @@ export async function POST(req: Request) {
       if (result === "BLOCKED" || result === "SELF") throw new Error("That pair is not allowed.");
       if (result === "OK") await removePhoto(done.find((d) => d.giver_id === id)?.photo_path);
     }
+    else if (b.action === "draw") {
+      const lines = (v: unknown) => String(v ?? "").split("\n").map((x) => x.trim()).filter(Boolean);
+      const list = () => db<P[]>("participants?select=id,name");
+      let all = await list();
+      const fresh = [...new Set(lines(b.names))].filter((n) => !all.some((p) => p.name.toLowerCase() === n.toLowerCase()));
+      if (all.length + fresh.length < 3) throw new Error("محتاجين ٣ أسماء على الأقل.");
+      if (fresh.length) await db("participants", "POST", fresh.map((n) => ({ name: n, ...codeFields() })));
+      all = await list();
+      const find = (n: string) => all.find((p) => p.name.toLowerCase() === n.trim().toLowerCase())?.id;
+      const extra = lines(b.excl).map((l) => { const [x, y, z] = l.split(/[،,\/]/).map(find); if (!x || !y || x === y || z) throw new Error(`سطر الاستبعاد مش مظبوط: ${l}`); return [x, y]; });
+      const [old, done] = await Promise.all([rows("blocks?select=a,b"), rows("assignments?select=giver_id,recipient_id&or=(seen_at.not.is.null,submitted_at.not.is.null,photo_path.not.is.null)")]);
+      const no = new Set([...old.map((x) => [x.a, x.b]), ...extra].flatMap(([x, y]) => [x + y, y + x]));
+      const givers = all.map((p) => p.id).filter((i) => !done.some((d) => d.giver_id === i));
+      const free = all.map((p) => p.id).filter((i) => !done.some((d) => d.recipient_id === i));
+      let pairs: string[][] | null = null;
+      for (let t = 0; t < 5000 && !pairs; t++) {
+        for (let i = free.length - 1; i > 0; i--) { const j = randomInt(i + 1); [free[i], free[j]] = [free[j], free[i]]; }
+        if (givers.every((g, i) => g !== free[i] && !no.has(g + free[i]))) pairs = givers.map((g, i) => [g, free[i]]);
+      }
+      if (!pairs) throw new Error("مفيش توزيع ممكن. خفّف الاستبعادات أو امسح القرعة وابدأ من جديد.");
+      await db("rpc/apply_draw", "POST", { p_pairs: pairs, p_blocks: extra });
+      if (Number(b.budget) > 0) await db("settings?id=eq.1", "PATCH", { budget: Math.round(Number(b.budget)) });
+      if (b.when) await db("rpc/set_party", "POST", { p_local: String(b.when) });
+    }
+    else if (b.action === "clear") {
+      for (const a of await rows("assignments?select=photo_path")) await removePhoto(a.photo_path);
+      await rows("assignments?giver_id=not.is.null", "DELETE");
+    }
     else if (b.action === "newlink") await rows(`assignments?giver_id=eq.${id}&photo_path=not.is.null`, "PATCH", { photo_token: randomBytes(32).toString("base64url") });
     else if (b.action === "add") await db("participants", "POST", { name, ...codeFields() });
     else if (b.action === "rename") await db(`participants?id=eq.${id}`, "PATCH", { name });
@@ -97,7 +126,7 @@ export async function POST(req: Request) {
     else if (b.action === "party") await db("rpc/set_party", "POST", { p_local: String(b.when ?? "") });
     else if (b.action === "message") {
       const p = await who();
-      message = `ماري كريسماس يا ${p.name} 🎄\nالكود بتاعك: ${s.decrypt(p.code_enc)}\nادخل من هنا: ${new URL(req.url).origin}\nخلي الكود سر بينك وبين نفسك.\nالميزانيه لحد 100 جنيه`;
+      message = `ماري كريسماس يا ${p.name} 🎄\nالكود بتاعك: ${s.decrypt(p.code_enc)}\nادخل من هنا: ${new URL(req.url).origin}\nخلي الكود سر بينك وبين نفسك.\nالميزانيه لحد ${(await rows("settings?select=budget"))[0].budget} جنيه`;
     } else throw new Error("Unknown action");
 
     for (const p of photos) await removePhoto(p.photo_path);
